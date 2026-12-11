@@ -13,8 +13,19 @@ export type SessionDatabaseRecord = {
 }
 
 export type SqliteSessionStoreOptions = {
+  /**
+   * Interval in milliseconds for cleaning up expired sessions.
+   */
   cleanupInterval?: number
+
+  /**
+   * Path to the SQLite database file.
+   */
   databaseFilePath?: string
+
+  /**
+   * Time-to-live for session records in milliseconds.
+   */
   ttl?: number
 }
 
@@ -42,7 +53,10 @@ export class SqliteSessionStore extends expressSession.Store {
     super()
 
     this.database = new DatabaseSync(
-      options.databaseFilePath ?? defaultDatabaseFilePath
+      options.databaseFilePath ?? defaultDatabaseFilePath,
+      {
+        timeout: 10_000
+      }
     )
 
     this.ttl = options.ttl ?? 86_400 * 1000 // Default: 24 hours in ms

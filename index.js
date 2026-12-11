@@ -11,7 +11,9 @@ export class SqliteSessionStore extends expressSession.Store {
     #timer;
     constructor(options = {}) {
         super();
-        this.database = new DatabaseSync(options.databaseFilePath ?? defaultDatabaseFilePath);
+        this.database = new DatabaseSync(options.databaseFilePath ?? defaultDatabaseFilePath, {
+            timeout: 10_000
+        });
         this.ttl = options.ttl ?? 86_400 * 1000; // Default: 24 hours in ms
         // Enable WAL mode for better concurrent read/write performance
         this.database.exec('PRAGMA journal_mode = WAL;');

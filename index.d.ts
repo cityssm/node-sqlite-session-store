@@ -6,8 +6,17 @@ export type SessionDatabaseRecord = {
     sessionJson: string;
 };
 export type SqliteSessionStoreOptions = {
+    /**
+     * Interval in milliseconds for cleaning up expired sessions.
+     */
     cleanupInterval?: number;
+    /**
+     * Path to the SQLite database file.
+     */
     databaseFilePath?: string;
+    /**
+     * Time-to-live for session records in milliseconds.
+     */
     ttl?: number;
 };
 export declare const defaultDatabaseFilePath = "./sessions.db";
