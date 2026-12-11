@@ -1,34 +1,61 @@
+/* eslint-disable unicorn/max-nested-calls */
 /* eslint-disable runtime-cleanup/no-floating-timers */
 /* eslint-disable unicorn/no-null */
 /* eslint-disable node-test/no-constant-assertion */
 /* eslint-disable node-test/no-async-describe */
 
 import { existsSync, unlinkSync } from 'node:fs'
-import { DatabaseSync } from 'node:sqlite'
-import { type TestContext, afterEach, describe, it } from 'node:test'
+import { type TestContext, after, afterEach, describe, it } from 'node:test'
 
-import { type SessionRecord, SqliteSessionStore } from '../index.js'
+import {
+  type SessionRecord,
+  defaultDatabaseFilePath,
+  SqliteSessionStore
+} from '../index.js'
 
 function differenceInSeconds(date1: Date, date2: Date) {
   return Math.floor((date1.getTime() - date2.getTime()) / 1000)
 }
 
 await describe('SqliteSessionStore', async () => {
-  const databaseFilePath = './test.db'
+  const testDatabaseFilePath = './test.db'
+
+  let store: SqliteSessionStore | undefined
+
+  function cleanupStore() {
+    try {
+      store?.close()
+      store = undefined
+    } catch {}
+  }
+
+  function cleanupDatabases() {
+    try {
+      if (existsSync(testDatabaseFilePath)) {
+        unlinkSync(testDatabaseFilePath)
+      }
+    } catch {}
+
+    try {
+      if (existsSync(defaultDatabaseFilePath)) {
+        unlinkSync(defaultDatabaseFilePath)
+      }
+    } catch {}
+  }
 
   afterEach(() => {
-    try {
-      unlinkSync(databaseFilePath)
-    } catch (error) {
-      if (existsSync(databaseFilePath)) {
-        throw error
-      }
-    }
+    cleanupStore()
+    cleanupDatabases()
   })
 
-  await it("if interface methods run safely when `cb` isn't present", (t: TestContext) => {
-    const store = new SqliteSessionStore({
-      databaseFilePath
+  after(() => {
+    cleanupStore()
+    cleanupDatabases()
+  })
+
+  await it("should run interface methods safely when `cb` isn't present", (t: TestContext) => {
+    store = new SqliteSessionStore({
+      databaseFilePath: testDatabaseFilePath
     })
 
     store.all()
@@ -46,14 +73,11 @@ await describe('SqliteSessionStore', async () => {
   })
 
   await it('should initialize a store correctly', (t: TestContext) => {
-    const database = new DatabaseSync(databaseFilePath)
-
-    // eslint-disable-next-line sonarjs/no-unused-vars, sonarjs/no-dead-store
-    const store = new SqliteSessionStore({
-      databaseFilePath
+    store = new SqliteSessionStore({
+      databaseFilePath: testDatabaseFilePath
     })
 
-    const [sessionId, sessionJson, expire] = database
+    const [sessionId, sessionJson, expire] = store.database
       .prepare('PRAGMA table_info (sessions)')
       .all()
 
@@ -68,13 +92,13 @@ await describe('SqliteSessionStore', async () => {
   })
 
   await it('should allow initialization to be run twice without any errors', (t: TestContext) => {
-    const store = new SqliteSessionStore({
-      databaseFilePath
+    store = new SqliteSessionStore({
+      databaseFilePath: testDatabaseFilePath
     })
 
     // eslint-disable-next-line sonarjs/no-unused-vars, sonarjs/no-dead-store
     const store2 = new SqliteSessionStore({
-      databaseFilePath
+      databaseFilePath: testDatabaseFilePath
     })
 
     const [sessionId, sessionJson, expiryMillis] = store.database
@@ -92,14 +116,14 @@ await describe('SqliteSessionStore', async () => {
   })
 
   await it('should initialize without options', (t: TestContext) => {
-    const store = new SqliteSessionStore()
+    store = new SqliteSessionStore()
 
     t.assert.ok(store)
   })
 
   await it('should save a new session record', (t: TestContext) => {
-    const store = new SqliteSessionStore({
-      databaseFilePath
+    store = new SqliteSessionStore({
+      databaseFilePath: testDatabaseFilePath
     })
 
     const sessionId = '123'
@@ -128,8 +152,8 @@ await describe('SqliteSessionStore', async () => {
   })
 
   await it('should overwrite an already-existing session', (t: TestContext) => {
-    const store = new SqliteSessionStore({
-      databaseFilePath
+    store = new SqliteSessionStore({
+      databaseFilePath: testDatabaseFilePath
     })
 
     const sessionId = '123'
@@ -168,8 +192,8 @@ await describe('SqliteSessionStore', async () => {
   })
 
   await it('should save a session with a missing maxAge too', (t: TestContext) => {
-    const store = new SqliteSessionStore({
-      databaseFilePath
+    store = new SqliteSessionStore({
+      databaseFilePath: testDatabaseFilePath
     })
 
     const sessionId = '123'
@@ -197,7 +221,7 @@ await describe('SqliteSessionStore', async () => {
 
   await it('should return null when no session was found', (t: TestContext) => {
     const s = new SqliteSessionStore({
-      databaseFilePath
+      databaseFilePath: testDatabaseFilePath
     })
 
     s.get('non-existent', (error, responseSession) => {
@@ -208,7 +232,7 @@ await describe('SqliteSessionStore', async () => {
 
   await it('should ignore an expired session when trying to get a session', async (t: TestContext) => {
     const s = new SqliteSessionStore({
-      databaseFilePath
+      databaseFilePath: testDatabaseFilePath
     })
 
     const sessionId = '123'
@@ -221,7 +245,6 @@ await describe('SqliteSessionStore', async () => {
 
     // NOTE: Wait 2 sec to make sure that session is expired.
     await new Promise((resolve) => {
-      // eslint-disable-next-line runtime-cleanup/no-floating-timers
       setTimeout(resolve, 2000)
     })
 
@@ -233,7 +256,7 @@ await describe('SqliteSessionStore', async () => {
 
   await it('should retrieve an active session when calling get', (t: TestContext) => {
     const s = new SqliteSessionStore({
-      databaseFilePath
+      databaseFilePath: testDatabaseFilePath
     })
 
     const sessionId = '123'
@@ -250,7 +273,7 @@ await describe('SqliteSessionStore', async () => {
 
   await it('should destroy a session', (t: TestContext) => {
     const s = new SqliteSessionStore({
-      databaseFilePath
+      databaseFilePath: testDatabaseFilePath
     })
 
     const sessionId = '123'
@@ -271,8 +294,8 @@ await describe('SqliteSessionStore', async () => {
   })
 
   await it('should destroy a non-existent session without throwing an error too', (t: TestContext) => {
-    const store = new SqliteSessionStore({
-      databaseFilePath
+    store = new SqliteSessionStore({
+      databaseFilePath: testDatabaseFilePath
     })
     const sessionId = '123'
 
@@ -282,8 +305,8 @@ await describe('SqliteSessionStore', async () => {
   })
 
   await it('should count all sessions correctly', (t: TestContext) => {
-    const store = new SqliteSessionStore({
-      databaseFilePath
+    store = new SqliteSessionStore({
+      databaseFilePath: testDatabaseFilePath
     })
 
     store.length((error, count) => {
@@ -304,8 +327,8 @@ await describe('SqliteSessionStore', async () => {
   })
 
   await it('should clear all sessions', (t: TestContext) => {
-    const store = new SqliteSessionStore({
-      databaseFilePath
+    store = new SqliteSessionStore({
+      databaseFilePath: testDatabaseFilePath
     })
 
     const sessionId = '123'
@@ -334,8 +357,8 @@ await describe('SqliteSessionStore', async () => {
   })
 
   await it('should touch a session when expires key is present', (t: TestContext) => {
-    const store = new SqliteSessionStore({
-      databaseFilePath
+    store = new SqliteSessionStore({
+      databaseFilePath: testDatabaseFilePath
     })
 
     const sessionId = '123'
@@ -356,14 +379,15 @@ await describe('SqliteSessionStore', async () => {
 
     const res = store.database
       .prepare(`SELECT expiryMillis FROM sessions WHERE sessionId = ?`)
-      .get(sessionId)
+      .get(sessionId) as SessionRecord | undefined
 
+    t.assert.ok(res)
     t.assert.strictEqual(new Date(res.expiryMillis).toISOString(), newExpires)
   })
 
   await it('should ignore an inactive session when touching', async (t: TestContext) => {
-    const store = new SqliteSessionStore({
-      databaseFilePath
+    store = new SqliteSessionStore({
+      databaseFilePath: testDatabaseFilePath
     })
 
     const sessionId = '123'
@@ -378,7 +402,7 @@ await describe('SqliteSessionStore', async () => {
       setTimeout(resolve, 2000)
     })
 
-    const newExpires = add(new Date(), { seconds: 1337 }).toISOString()
+    const newExpires = new Date(Date.now() + 1337 * 1000).toISOString()
     const sessionJson2 = {
       cookie: { expires: newExpires },
       name: 'sample name'
@@ -389,13 +413,15 @@ await describe('SqliteSessionStore', async () => {
 
     const res = store.database
       .prepare(`SELECT expiryMillis FROM sessions WHERE sessionId = ?`)
-      .get(sessionId)
-    t.assert(differenceInSeconds(new Date(), new Date(res.expiryMillis)) < 5)
+      .get(sessionId) as SessionRecord | undefined
+
+    t.assert.ok(res)
+    t.assert.ok(differenceInSeconds(new Date(), new Date(res.expiryMillis)) < 5)
   })
 
   await it('should use a default TTL if `expires` is omitted from cookie', (t: TestContext) => {
-    const store = new SqliteSessionStore({
-      databaseFilePath
+    store = new SqliteSessionStore({
+      databaseFilePath: testDatabaseFilePath
     })
 
     const sessionId = '123'
@@ -404,7 +430,6 @@ await describe('SqliteSessionStore', async () => {
       t.assert.ok(!error)
     })
 
-    const newExpires = new Date(Date.now() + 1337 * 60 * 1000).toISOString()
     const sessionJson2 = { cookie: {}, name: 'sample name' }
     store.touch(sessionId, sessionJson2, (error) => {
       t.assert.ok(!error)
@@ -412,22 +437,23 @@ await describe('SqliteSessionStore', async () => {
 
     const res = store.database
       .prepare(`SELECT expiryMillis FROM sessions WHERE sessionId = ?`)
-      .get(sessionId)
+      .get(sessionId) as SessionRecord | undefined
 
+    t.assert.ok(res)
     t.assert.ok(
       Math.abs(
         differenceInSeconds(
           new Date(res.expiryMillis),
-          add(new Date(), { seconds: 86400 })
-        ) < 5
-      )
+          new Date(Date.now() + 86_400 * 1000)
+        )
+      ) < 5
     )
   })
 
-  await it('should delete an expired session by continously deleting expired sessions', async (t: TestContext) => {
+  await it('should delete an expired session by continuously deleting expired sessions', async (t: TestContext) => {
     const s = new SqliteSessionStore({
       cleanupInterval: 3000,
-      databaseFilePath
+      databaseFilePath: testDatabaseFilePath
     })
 
     const sid = '123'
@@ -461,19 +487,36 @@ await describe('SqliteSessionStore', async () => {
 
   await it('should throw when table is deleted and all methods are invoked', (t: TestContext) => {
     const s = new SqliteSessionStore({
-      databaseFilePath,
-      cleanupIntervalMs: 3000
+      databaseFilePath: testDatabaseFilePath,
+      cleanupInterval: 3000
     })
-    db.prepare('DROP table sessions').run()
+    s.database.prepare('DROP TABLE sessions').run()
 
     const sid = '123'
     // NOTE: Session expires immediately with maxAge being 1 second.
     const sess = { cookie: { maxAge: 1 }, name: 'instant expire' }
-    s.set(sid, sess, (error) => t.assert.ok(error))
-    s.get(sid, (error, res) => t.assert.ok(error))
-    s.touch(sid, null, (error, res) => t.assert.ok(error))
-    s.clear((error, res) => t.assert.ok(error))
-    s.length((error, res) => t.assert.ok(error))
-    s.destroy(sid, (error, res) => t.assert.ok(error))
+    s.set(sid, sess, (error) => {
+      t.assert.ok(error)
+    })
+
+    s.get(sid, (error, res) => {
+      t.assert.ok(error)
+    })
+
+    s.touch(sid, null, (error) => {
+      t.assert.ok(error)
+    })
+
+    s.clear((error) => {
+      t.assert.ok(error)
+    })
+
+    s.length((error, res) => {
+      t.assert.ok(error)
+    })
+
+    s.destroy(sid, (error) => {
+      t.assert.ok(error)
+    })
   })
 })

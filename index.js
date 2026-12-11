@@ -2,16 +2,17 @@
 /* eslint-disable unicorn/no-null */
 /* eslint-disable @typescript-eslint/no-restricted-types */
 import { DatabaseSync } from 'node:sqlite';
-import session from 'express-session';
-export class SqliteSessionStore extends session.Store {
+import expressSession from 'express-session';
+export const defaultDatabaseFilePath = './sessions.db';
+export class SqliteSessionStore extends expressSession.Store {
     database;
     ttl;
     #databaseStatements;
     #timer;
     constructor(options = {}) {
         super();
-        this.database = new DatabaseSync(options.databaseFilePath ?? './sessions.db');
-        this.ttl = options.ttl ?? 86400 * 1000; // Default: 24 hours in ms
+        this.database = new DatabaseSync(options.databaseFilePath ?? defaultDatabaseFilePath);
+        this.ttl = options.ttl ?? 86_400 * 1000; // Default: 24 hours in ms
         // Enable WAL mode for better concurrent read/write performance
         this.database.exec('PRAGMA journal_mode = WAL;');
         this.database.exec(/* sql */ `
@@ -87,10 +88,10 @@ export class SqliteSessionStore extends session.Store {
             callback?.(error);
         }
     }
-    get(sid, callback) {
+    get(sessionId, callback) {
         try {
-            const row = this.#databaseStatements.get.get(sid, Date.now());
-            callback?.(null, row ? JSON.parse(row.sessionJson) : null);
+            const row = this.#databaseStatements.get.get(sessionId, Date.now());
+            callback?.(null, row === undefined ? null : JSON.parse(row.sessionJson));
         }
         catch (error) {
             callback?.(error);
@@ -99,7 +100,7 @@ export class SqliteSessionStore extends session.Store {
     length(callback) {
         try {
             const row = this.#databaseStatements.length.get(Date.now());
-            callback?.(null, row.count);
+            callback?.(null, row?.count ?? 0);
         }
         catch (error) {
             callback?.(error);
@@ -114,9 +115,9 @@ export class SqliteSessionStore extends session.Store {
             callback?.(error);
         }
     }
-    touch(sessionId, sess, callback) {
+    touch(sessionId, sessionJson, callback) {
         try {
-            this.#databaseStatements.touch.run(this.#getExpiration(sess), sessionId);
+            this.#databaseStatements.touch.run(this.#getExpiration(sessionJson), sessionId);
             callback?.(null);
         }
         catch (error) {
@@ -125,6 +126,12 @@ export class SqliteSessionStore extends session.Store {
     }
     #getExpiration(session) {
         const maxAge = session?.cookie?.maxAge;
-        return Date.now() + (typeof maxAge === 'number' ? maxAge : this.ttl);
+        if (typeof maxAge === 'number') {
+            return Date.now() + maxAge;
+        }
+        const expires = session?.cookie?.expires;
+        return expires === undefined || expires === null
+            ? Date.now() + this.ttl
+            : new Date(expires).getTime();
     }
 }
