@@ -1,6 +1,6 @@
 {
   "name": "@cityssm/sqlite-session-store",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "A SQLite session store for express-session using the built-in node:sqlite",
   "license": "MIT",
   "repository": "github:cityssm/node-sqlite-session-store",
