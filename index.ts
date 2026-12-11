@@ -207,6 +207,7 @@ export class SqliteSessionStore extends expressSession.Store {
 
   #getExpiration(session) {
     const maxAge = session?.cookie?.maxAge
+
     if (typeof maxAge === 'number') {
       return Date.now() + maxAge
     }

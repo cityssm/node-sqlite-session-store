@@ -1,3 +1,4 @@
+/* eslint-disable max-lines */
 /* eslint-disable unicorn/max-nested-calls */
 /* eslint-disable runtime-cleanup/no-floating-timers */
 /* eslint-disable unicorn/no-null */
@@ -377,12 +378,15 @@ await describe('SqliteSessionStore', async () => {
       t.assert.ok(!error)
     })
 
-    const res = store.database
+    const sessionRecord = store.database
       .prepare(`SELECT expiryMillis FROM sessions WHERE sessionId = ?`)
       .get(sessionId) as SessionRecord | undefined
 
-    t.assert.ok(res)
-    t.assert.strictEqual(new Date(res.expiryMillis).toISOString(), newExpires)
+    t.assert.ok(sessionRecord)
+    t.assert.strictEqual(
+      new Date(sessionRecord.expiryMillis).toISOString(),
+      newExpires
+    )
   })
 
   await it('should ignore an inactive session when touching', async (t: TestContext) => {
@@ -411,12 +415,14 @@ await describe('SqliteSessionStore', async () => {
       t.assert.ok(!error)
     })
 
-    const res = store.database
+    const sessionRecord = store.database
       .prepare(`SELECT expiryMillis FROM sessions WHERE sessionId = ?`)
       .get(sessionId) as SessionRecord | undefined
 
-    t.assert.ok(res)
-    t.assert.ok(differenceInSeconds(new Date(), new Date(res.expiryMillis)) < 5)
+    t.assert.ok(sessionRecord)
+    t.assert.ok(
+      differenceInSeconds(new Date(), new Date(sessionRecord.expiryMillis)) < 5
+    )
   })
 
   await it('should use a default TTL if `expires` is omitted from cookie', (t: TestContext) => {
@@ -435,15 +441,15 @@ await describe('SqliteSessionStore', async () => {
       t.assert.ok(!error)
     })
 
-    const res = store.database
+    const sessionRecord = store.database
       .prepare(`SELECT expiryMillis FROM sessions WHERE sessionId = ?`)
       .get(sessionId) as SessionRecord | undefined
 
-    t.assert.ok(res)
+    t.assert.ok(sessionRecord)
     t.assert.ok(
       Math.abs(
         differenceInSeconds(
-          new Date(res.expiryMillis),
+          new Date(sessionRecord.expiryMillis),
           new Date(Date.now() + 86_400 * 1000)
         )
       ) < 5
@@ -456,16 +462,16 @@ await describe('SqliteSessionStore', async () => {
       databaseFilePath: testDatabaseFilePath
     })
 
-    const sid = '123'
+    const sessionId = '123'
     // NOTE: Session expires immediately with maxAge being 1 second.
-    const sess = { cookie: { maxAge: 1 * 1000 }, name: 'instant expire' }
-    s.set(sid, sess, (error) => {
+    const sessionJson = { cookie: { maxAge: 1 * 1000 }, name: 'instant expire' }
+    s.set(sessionId, sessionJson, (error) => {
       t.assert.ok(!error)
     })
 
-    const sid2 = '456'
-    const sess2 = { cookie: { maxAge: 100 * 1000 }, name: 'long expire' }
-    s.set(sid2, sess2, (error) => {
+    const sessionId2 = '456'
+    const sessionJson2 = { cookie: { maxAge: 100 * 1000 }, name: 'long expire' }
+    s.set(sessionId2, sessionJson2, (error) => {
       t.assert.ok(!error)
     })
 
@@ -474,14 +480,14 @@ await describe('SqliteSessionStore', async () => {
       setTimeout(resolve, 4000)
     })
 
-    s.get(sid, (error, res) => {
+    s.get(sessionId, (error, responseSession) => {
       t.assert.ok(!error)
-      t.assert.strictEqual(res, null)
+      t.assert.strictEqual(responseSession, null)
     })
 
-    s.get(sid2, (error, res) => {
+    s.get(sessionId2, (error, responseSession) => {
       t.assert.ok(!error)
-      t.assert.deepStrictEqual(sess2, res)
+      t.assert.deepStrictEqual(sessionJson2, responseSession)
     })
   })
 
@@ -492,18 +498,18 @@ await describe('SqliteSessionStore', async () => {
     })
     s.database.prepare('DROP TABLE sessions').run()
 
-    const sid = '123'
+    const sessionId = '123'
     // NOTE: Session expires immediately with maxAge being 1 second.
     const sess = { cookie: { maxAge: 1 }, name: 'instant expire' }
-    s.set(sid, sess, (error) => {
+    s.set(sessionId, sess, (error) => {
       t.assert.ok(error)
     })
 
-    s.get(sid, (error, res) => {
+    s.get(sessionId, (error, responseSession) => {
       t.assert.ok(error)
     })
 
-    s.touch(sid, null, (error) => {
+    s.touch(sessionId, null, (error) => {
       t.assert.ok(error)
     })
 
@@ -511,11 +517,11 @@ await describe('SqliteSessionStore', async () => {
       t.assert.ok(error)
     })
 
-    s.length((error, res) => {
+    s.length((error, responseData) => {
       t.assert.ok(error)
     })
 
-    s.destroy(sid, (error) => {
+    s.destroy(sessionId, (error) => {
       t.assert.ok(error)
     })
   })
