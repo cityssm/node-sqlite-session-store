@@ -1,0 +1,36 @@
+{
+  "name": "@cityssm/sqlite-session-store",
+  "version": "0.1.0",
+  "description": "A SQLite session store for express-session using the built-in node:sqlite",
+  "keywords": [
+    "sqlite",
+    "session-store",
+    "express-session"
+  ],
+  "homepage": "https://github.com/cityssm/node-sqlite-session-store#readme",
+  "bugs": {
+    "url": "https://github.com/cityssm/node-sqlite-session-store/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/cityssm/node-sqlite-session-store.git"
+  },
+  "license": "MIT",
+  "author": "The Corporation of the City of Sault Ste. Marie",
+  "type": "module",
+  "main": "index.js",
+  "types": "./index.d.ts",
+  "directories": {
+    "test": "test"
+  },
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "devDependencies": {
+    "@types/express-session": "^1.19.0",
+    "@types/node": "^26.6.12",
+    "eslint-config-cityssm": "^62.2.0",
+    "express-session": "^1.19.0",
+    "prettier-config-cityssm": "^3.0.1"
+  }
+}

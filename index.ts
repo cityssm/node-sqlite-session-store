@@ -1,0 +1,196 @@
+/* eslint-disable @typescript-eslint/no-unsafe-type-assertion */
+/* eslint-disable unicorn/no-null */
+/* eslint-disable @typescript-eslint/no-restricted-types */
+
+import { type StatementSync, DatabaseSync } from 'node:sqlite'
+
+import session from 'express-session'
+
+export type SessionRecord = {
+  sessionId: string
+  sessionJson: string
+  expiryMillis: number
+}
+
+export type SqliteSessionStoreOptions = {
+  cleanupInterval?: number
+  databaseFilePath?: string
+  ttl?: number
+}
+
+export class SqliteSessionStore extends session.Store {
+  database: DatabaseSync
+
+  ttl: number
+
+  readonly #databaseStatements: {
+    all: StatementSync
+    cleanup: StatementSync
+    clear: StatementSync
+    destroy: StatementSync
+    get: StatementSync
+    length: StatementSync
+    set: StatementSync
+    touch: StatementSync
+  }
+
+  readonly #timer: NodeJS.Timeout
+
+  constructor(options: SqliteSessionStoreOptions = {}) {
+    super()
+
+    this.database = new DatabaseSync(
+      options.databaseFilePath ?? './sessions.db'
+    )
+
+    this.ttl = options.ttl ?? 86400 * 1000 // Default: 24 hours in ms
+
+    // Enable WAL mode for better concurrent read/write performance
+    this.database.exec('PRAGMA journal_mode = WAL;')
+
+    this.database.exec(/* sql */ `
+      CREATE TABLE IF NOT EXISTS sessions (
+        sessionId TEXT PRIMARY KEY,
+        sessionJson TEXT NOT NULL,
+        expiryMillis INTEGER NOT NULL
+      ) STRICT;
+
+      CREATE INDEX IF NOT EXISTS idx_sessions_expired ON sessions (expiryMillis);
+    `)
+
+    // Pre-compile statements for performance
+    this.#databaseStatements = {
+      all: this.database.prepare(
+        'SELECT sessionId, sessionJson FROM sessions WHERE expiryMillis > ?'
+      ),
+      cleanup: this.database.prepare(
+        'DELETE FROM sessions WHERE expiryMillis <= ?'
+      ),
+      clear: this.database.prepare('DELETE FROM sessions'),
+      destroy: this.database.prepare(
+        'DELETE FROM sessions WHERE sessionId = ?'
+      ),
+      get: this.database.prepare(
+        'SELECT sessionJson FROM sessions WHERE sessionId = ? AND expiryMillis > ?'
+      ),
+      length: this.database.prepare(
+        'SELECT COUNT(*) AS count FROM sessions WHERE expiryMillis > ?'
+      ),
+      set: this.database.prepare(/* sql */ `
+        INSERT INTO
+          sessions (sessionId, sessionJson, expiryMillis)
+        VALUES
+          (?, ?, ?)
+        ON CONFLICT (sessionId) DO UPDATE
+        SET
+          sessionJson = excluded.sessionJson,
+          expiryMillis = excluded.expiryMillis
+      `),
+      touch: this.database.prepare(
+        'UPDATE sessions SET expiryMillis = ? WHERE sessionId = ?'
+      )
+    }
+
+    // Periodically purge expired sessions (default: every 15 minutes)
+    const cleanupInterval = options.cleanupInterval ?? 15 * 60 * 1000
+
+    this.#timer = setInterval(() => {
+      this.cleanup()
+    }, cleanupInterval).unref()
+  }
+
+  all(
+    callback?: (error: Error | null, sessions?: Record<string, any>) => void
+  ) {
+    try {
+      const rows = this.#databaseStatements.all.all(
+        Date.now()
+      ) as unknown as Array<{
+        sessionId: string
+        sessionJson: string
+      }>
+
+      const sessions: Record<string, any> = {}
+
+      for (const row of rows) {
+        sessions[row.sessionId] = JSON.parse(row.sessionJson)
+      }
+
+      callback?.(null, sessions)
+    } catch (error: unknown) {
+      callback?.(error as Error)
+    }
+  }
+
+  cleanup() {
+    this.#databaseStatements.cleanup.run(Date.now())
+  }
+
+  clear(callback?: (error: Error | null) => void) {
+    try {
+      this.#databaseStatements.clear.run()
+      callback?.(null)
+    } catch (error: unknown) {
+      callback?.(error as Error)
+    }
+  }
+
+  close() {
+    clearInterval(this.#timer)
+    this.database.close()
+  }
+
+  destroy(sid, callback?: (error: Error | null) => void) {
+    try {
+      this.#databaseStatements.destroy.run(sid)
+      callback?.(null)
+    } catch (error: unknown) {
+      callback?.(error as Error)
+    }
+  }
+
+  get(sid, callback?: (error: Error | null, session?: any) => void) {
+    try {
+      const row = this.#databaseStatements.get.get(sid, Date.now())
+      callback?.(null, row ? JSON.parse(row.sessionJson) : null)
+    } catch (error: unknown) {
+      callback?.(error as Error)
+    }
+  }
+
+  length(callback?: (error: Error | null, count?: number) => void) {
+    try {
+      const row = this.#databaseStatements.length.get(Date.now())
+      callback?.(null, row.count)
+    } catch (error: unknown) {
+      callback?.(error as Error)
+    }
+  }
+
+  set(sessionId: string, sessionJson: any, callback?: (error: Error | null) => void) {
+    try {
+      this.#databaseStatements.set.run(
+        sessionId,
+        JSON.stringify(sessionJson),
+        this.#getExpiration(sessionJson)
+      )
+      callback?.(null)
+    } catch (error: unknown) {
+      callback?.(error as Error)
+    }
+  }
+
+  touch(sessionId: string, sess, callback?: (error: Error | null) => void) {
+    try {
+      this.#databaseStatements.touch.run(this.#getExpiration(sess), sessionId)
+      callback?.(null)
+    } catch (error: unknown) {
+      callback?.(error as Error)
+    }
+  }
+
+  #getExpiration(session) {
+    const maxAge = session?.cookie?.maxAge
+    return Date.now() + (typeof maxAge === 'number' ? maxAge : this.ttl)
+  }
+}
