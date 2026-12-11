@@ -47,10 +47,10 @@ await describe('SqliteSessionStore', async () => {
         store.clear();
         store.length();
         store.get('non-existent');
-        const sid = '123';
-        const sess = { cookie: { maxAge: 2000 }, name: 'sample name' };
-        store.set(sid, sess);
-        store.touch(sid, sess);
+        const sessionId = '123';
+        const sessionJson = { cookie: { maxAge: 2000 }, name: 'sample name' };
+        store.set(sessionId, sessionJson);
+        store.touch(sessionId, sessionJson);
         t.assert.ok(true);
     });
     await it('should initialize a store correctly', (t) => {
@@ -149,60 +149,60 @@ await describe('SqliteSessionStore', async () => {
             oneDayAge - 5);
     });
     await it('should return null when no session was found', (t) => {
-        const s = new SqliteSessionStore({
+        store = new SqliteSessionStore({
             databaseFilePath: testDatabaseFilePath
         });
-        s.get('non-existent', (error, responseSession) => {
+        store.get('non-existent', (error, responseSession) => {
             t.assert.ok(!error);
             t.assert.strictEqual(responseSession, null);
         });
     });
     await it('should ignore an expired session when trying to get a session', async (t) => {
-        const s = new SqliteSessionStore({
+        store = new SqliteSessionStore({
             databaseFilePath: testDatabaseFilePath
         });
         const sessionId = '123';
         // NOTE: Session expires immediately with maxAge being 1 second.
         const sessionJson = { cookie: { maxAge: 1 }, name: 'sample name' };
-        s.set(sessionId, sessionJson, (error) => {
+        store.set(sessionId, sessionJson, (error) => {
             t.assert.ok(!error);
         });
         // NOTE: Wait 2 sec to make sure that session is expired.
         await new Promise((resolve) => {
             setTimeout(resolve, 2000);
         });
-        s.get(sessionId, (error, responseSession) => {
+        store.get(sessionId, (error, responseSession) => {
             t.assert.ok(!error);
             t.assert.strictEqual(responseSession, null);
         });
     });
     await it('should retrieve an active session when calling get', (t) => {
-        const s = new SqliteSessionStore({
+        store = new SqliteSessionStore({
             databaseFilePath: testDatabaseFilePath
         });
         const sessionId = '123';
         const sessionJson = { cookie: { maxAge: 100 * 1000 }, name: 'sample name' };
-        s.set(sessionId, sessionJson, (error) => {
+        store.set(sessionId, sessionJson, (error) => {
             t.assert.ok(!error);
         });
-        s.get(sessionId, (error, databaseSession) => {
+        store.get(sessionId, (error, databaseSession) => {
             t.assert.ok(!error);
             t.assert.deepStrictEqual(sessionJson, databaseSession);
         });
     });
     await it('should destroy a session', (t) => {
-        const s = new SqliteSessionStore({
+        store = new SqliteSessionStore({
             databaseFilePath: testDatabaseFilePath
         });
         const sessionId = '123';
         const sessionJson = { cookie: { maxAge: 100 }, name: 'sample name' };
-        s.set(sessionId, sessionJson, (error) => {
+        store.set(sessionId, sessionJson, (error) => {
             t.assert.ok(!error);
         });
-        s.destroy(sessionId, (error) => {
+        store.destroy(sessionId, (error) => {
             t.assert.ok(!error);
         });
-        const { numOfSessions } = s.database
+        const { numOfSessions } = store.database
             .prepare('SELECT COUNT(*) AS numOfSessions FROM sessions')
             .get();
         t.assert.strictEqual(numOfSessions, 0);
@@ -275,7 +275,7 @@ await describe('SqliteSessionStore', async () => {
             t.assert.ok(!error);
         });
         const sessionRecord = store.database
-            .prepare(`SELECT expiryMillis FROM sessions WHERE sessionId = ?`)
+            .prepare('SELECT expiryMillis FROM sessions WHERE sessionId = ?')
             .get(sessionId);
         t.assert.ok(sessionRecord);
         t.assert.strictEqual(new Date(sessionRecord.expiryMillis).toISOString(), newExpires);
@@ -302,7 +302,7 @@ await describe('SqliteSessionStore', async () => {
             t.assert.ok(!error);
         });
         const sessionRecord = store.database
-            .prepare(`SELECT expiryMillis FROM sessions WHERE sessionId = ?`)
+            .prepare('SELECT expiryMillis FROM sessions WHERE sessionId = ?')
             .get(sessionId);
         t.assert.ok(sessionRecord);
         t.assert.ok(differenceInSeconds(new Date(), new Date(sessionRecord.expiryMillis)) < 5);
@@ -321,65 +321,65 @@ await describe('SqliteSessionStore', async () => {
             t.assert.ok(!error);
         });
         const sessionRecord = store.database
-            .prepare(`SELECT expiryMillis FROM sessions WHERE sessionId = ?`)
+            .prepare('SELECT expiryMillis FROM sessions WHERE sessionId = ?')
             .get(sessionId);
         t.assert.ok(sessionRecord);
         t.assert.ok(Math.abs(differenceInSeconds(new Date(sessionRecord.expiryMillis), new Date(Date.now() + 86_400 * 1000))) < 5);
     });
     await it('should delete an expired session by continuously deleting expired sessions', async (t) => {
-        const s = new SqliteSessionStore({
+        store = new SqliteSessionStore({
             cleanupInterval: 3000,
             databaseFilePath: testDatabaseFilePath
         });
         const sessionId = '123';
         // NOTE: Session expires immediately with maxAge being 1 second.
         const sessionJson = { cookie: { maxAge: 1 * 1000 }, name: 'instant expire' };
-        s.set(sessionId, sessionJson, (error) => {
+        store.set(sessionId, sessionJson, (error) => {
             t.assert.ok(!error);
         });
         const sessionId2 = '456';
         const sessionJson2 = { cookie: { maxAge: 100 * 1000 }, name: 'long expire' };
-        s.set(sessionId2, sessionJson2, (error) => {
+        store.set(sessionId2, sessionJson2, (error) => {
             t.assert.ok(!error);
         });
         // NOTE: Wait to make sure that first session is expired.
         await new Promise((resolve) => {
             setTimeout(resolve, 4000);
         });
-        s.get(sessionId, (error, responseSession) => {
+        store.get(sessionId, (error, responseSession) => {
             t.assert.ok(!error);
             t.assert.strictEqual(responseSession, null);
         });
-        s.get(sessionId2, (error, responseSession) => {
+        store.get(sessionId2, (error, responseSession) => {
             t.assert.ok(!error);
             t.assert.deepStrictEqual(sessionJson2, responseSession);
         });
     });
     await it('should throw when table is deleted and all methods are invoked', (t) => {
-        const s = new SqliteSessionStore({
+        store = new SqliteSessionStore({
             databaseFilePath: testDatabaseFilePath,
             cleanupInterval: 3000
         });
-        s.database.prepare('DROP TABLE sessions').run();
+        store.database.prepare('DROP TABLE sessions').run();
         const sessionId = '123';
         // NOTE: Session expires immediately with maxAge being 1 second.
-        const sess = { cookie: { maxAge: 1 }, name: 'instant expire' };
-        s.set(sessionId, sess, (error) => {
+        const sessionJson = { cookie: { maxAge: 1 }, name: 'instant expire' };
+        store.set(sessionId, sessionJson, (error) => {
             t.assert.ok(error);
         });
-        s.get(sessionId, (error, responseSession) => {
+        store.get(sessionId, (error, responseSession) => {
             t.assert.ok(error);
         });
-        s.touch(sessionId, null, (error) => {
+        store.touch(sessionId, null, (error) => {
             t.assert.ok(error);
         });
-        s.clear((error) => {
+        store.clear((error) => {
             t.assert.ok(error);
         });
-        s.length((error, responseData) => {
+        store.length((error, responseData) => {
             t.assert.ok(error);
         });
-        s.destroy(sessionId, (error) => {
+        store.destroy(sessionId, (error) => {
             t.assert.ok(error);
         });
     });
