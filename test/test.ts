@@ -7,7 +7,7 @@ import { existsSync, unlinkSync } from 'node:fs'
 import { DatabaseSync } from 'node:sqlite'
 import { type TestContext, afterEach, describe, it } from 'node:test'
 
-import { SessionRecord, SqliteSessionStore } from '../index.js'
+import { type SessionRecord, SqliteSessionStore } from '../index.js'
 
 function differenceInSeconds(date1: Date, date2: Date) {
   return Math.floor((date1.getTime() - date2.getTime()) / 1000)
@@ -469,11 +469,11 @@ await describe('SqliteSessionStore', async () => {
     const sid = '123'
     // NOTE: Session expires immediately with maxAge being 1 second.
     const sess = { cookie: { maxAge: 1 }, name: 'instant expire' }
-    s.set(sid, sess, (err, res) => t.assert.ok(err))
-    s.get(sid, (err, res) => t.assert.ok(err))
-    s.touch(sid, null, (err, res) => t.assert.ok(err))
-    s.clear((err, res) => t.assert.ok(err))
-    s.length((err, res) => t.assert.ok(err))
-    s.destroy(sid, (err, res) => t.assert.ok(err))
+    s.set(sid, sess, (error) => t.assert.ok(error))
+    s.get(sid, (error, res) => t.assert.ok(error))
+    s.touch(sid, null, (error, res) => t.assert.ok(error))
+    s.clear((error, res) => t.assert.ok(error))
+    s.length((error, res) => t.assert.ok(error))
+    s.destroy(sid, (error, res) => t.assert.ok(error))
   })
 })
