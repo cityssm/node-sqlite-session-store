@@ -4,12 +4,12 @@
 
 import { type StatementSync, DatabaseSync } from 'node:sqlite'
 
-import session from 'express-session'
+import expressSession from 'express-session'
 
 export type SessionRecord = {
+  expiryMillis: number
   sessionId: string
   sessionJson: string
-  expiryMillis: number
 }
 
 export type SqliteSessionStoreOptions = {
@@ -18,7 +18,7 @@ export type SqliteSessionStoreOptions = {
   ttl?: number
 }
 
-export class SqliteSessionStore extends session.Store {
+export class SqliteSessionStore extends expressSession.Store {
   database: DatabaseSync
 
   ttl: number
@@ -43,7 +43,7 @@ export class SqliteSessionStore extends session.Store {
       options.databaseFilePath ?? './sessions.db'
     )
 
-    this.ttl = options.ttl ?? 86400 * 1000 // Default: 24 hours in ms
+    this.ttl = options.ttl ?? 86_400 * 1000 // Default: 24 hours in ms
 
     // Enable WAL mode for better concurrent read/write performance
     this.database.exec('PRAGMA journal_mode = WAL;')
@@ -149,11 +149,10 @@ export class SqliteSessionStore extends session.Store {
     }
   }
 
-  get(sid, callback?: (error: Error | null, session?: any) => void) {
+  get(sessionId, callback?: (error: Error | null, session?: any) => void) {
     try {
-      const row = this.#databaseStatements.get.get(sid, Date.now()) as
-        | { sessionJson: string }
-        | undefined
+      const row = this.#databaseStatements.get.get(sessionId, Date.now()) as
+        { sessionJson: string } | undefined
       callback?.(null, row === undefined ? null : JSON.parse(row.sessionJson))
     } catch (error: unknown) {
       callback?.(error as Error)
@@ -163,15 +162,19 @@ export class SqliteSessionStore extends session.Store {
   length(callback?: (error: Error | null, count?: number) => void) {
     try {
       const row = this.#databaseStatements.length.get(Date.now()) as
-        | { count: number }
-        | undefined
+        { count: number } | undefined
+
       callback?.(null, row?.count ?? 0)
     } catch (error: unknown) {
       callback?.(error as Error)
     }
   }
 
-  set(sessionId: string, sessionJson: any, callback?: (error: Error | null) => void) {
+  set(
+    sessionId: string,
+    sessionJson: any,
+    callback?: (error: Error | null) => void
+  ) {
     try {
       this.#databaseStatements.set.run(
         sessionId,
@@ -184,9 +187,16 @@ export class SqliteSessionStore extends session.Store {
     }
   }
 
-  touch(sessionId: string, sess, callback?: (error: Error | null) => void) {
+  touch(
+    sessionId: string,
+    sessionJson: any,
+    callback?: (error: Error | null) => void
+  ) {
     try {
-      this.#databaseStatements.touch.run(this.#getExpiration(sess), sessionId)
+      this.#databaseStatements.touch.run(
+        this.#getExpiration(sessionJson),
+        sessionId
+      )
       callback?.(null)
     } catch (error: unknown) {
       callback?.(error as Error)
@@ -200,10 +210,9 @@ export class SqliteSessionStore extends session.Store {
     }
 
     const expires = session?.cookie?.expires
-    if (expires !== undefined && expires !== null) {
-      return new Date(expires).getTime()
-    }
 
-    return Date.now() + this.ttl
+    return expires === undefined || expires === null
+      ? Date.now() + this.ttl
+      : new Date(expires).getTime()
   }
 }

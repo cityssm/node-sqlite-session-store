@@ -1,3 +1,4 @@
+/* eslint-disable unicorn/max-nested-calls */
 /* eslint-disable runtime-cleanup/no-floating-timers */
 /* eslint-disable unicorn/no-null */
 /* eslint-disable node-test/no-constant-assertion */
@@ -154,7 +155,6 @@ await describe('SqliteSessionStore', async () => {
         });
         // NOTE: Wait 2 sec to make sure that session is expired.
         await new Promise((resolve) => {
-            // eslint-disable-next-line runtime-cleanup/no-floating-timers
             setTimeout(resolve, 2000);
         });
         s.get(sessionId, (error, responseSession) => {
@@ -312,7 +312,7 @@ await describe('SqliteSessionStore', async () => {
         t.assert.ok(res);
         t.assert.ok(Math.abs(differenceInSeconds(new Date(res.expiryMillis), new Date(Date.now() + 86_400 * 1000))) < 5);
     });
-    await it('should delete an expired session by continously deleting expired sessions', async (t) => {
+    await it('should delete an expired session by continuously deleting expired sessions', async (t) => {
         const s = new SqliteSessionStore({
             cleanupInterval: 3000,
             databaseFilePath
@@ -350,11 +350,23 @@ await describe('SqliteSessionStore', async () => {
         const sid = '123';
         // NOTE: Session expires immediately with maxAge being 1 second.
         const sess = { cookie: { maxAge: 1 }, name: 'instant expire' };
-        s.set(sid, sess, (error) => t.assert.ok(error));
-        s.get(sid, (error, res) => t.assert.ok(error));
-        s.touch(sid, null, (error) => t.assert.ok(error));
-        s.clear((error) => t.assert.ok(error));
-        s.length((error, res) => t.assert.ok(error));
-        s.destroy(sid, (error) => t.assert.ok(error));
+        s.set(sid, sess, (error) => {
+            t.assert.ok(error);
+        });
+        s.get(sid, (error, res) => {
+            t.assert.ok(error);
+        });
+        s.touch(sid, null, (error) => {
+            t.assert.ok(error);
+        });
+        s.clear((error) => {
+            t.assert.ok(error);
+        });
+        s.length((error, res) => {
+            t.assert.ok(error);
+        });
+        s.destroy(sid, (error) => {
+            t.assert.ok(error);
+        });
     });
 });

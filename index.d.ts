@@ -1,16 +1,16 @@
 import { DatabaseSync } from 'node:sqlite';
-import session from 'express-session';
+import expressSession from 'express-session';
 export type SessionRecord = {
+    expiryMillis: number;
     sessionId: string;
     sessionJson: string;
-    expiryMillis: number;
 };
 export type SqliteSessionStoreOptions = {
     cleanupInterval?: number;
     databaseFilePath?: string;
     ttl?: number;
 };
-export declare class SqliteSessionStore extends session.Store {
+export declare class SqliteSessionStore extends expressSession.Store {
     #private;
     database: DatabaseSync;
     ttl: number;
@@ -20,8 +20,8 @@ export declare class SqliteSessionStore extends session.Store {
     clear(callback?: (error: Error | null) => void): void;
     close(): void;
     destroy(sid: any, callback?: (error: Error | null) => void): void;
-    get(sid: any, callback?: (error: Error | null, session?: any) => void): void;
+    get(sessionId: any, callback?: (error: Error | null, session?: any) => void): void;
     length(callback?: (error: Error | null, count?: number) => void): void;
     set(sessionId: string, sessionJson: any, callback?: (error: Error | null) => void): void;
-    touch(sessionId: string, sess: any, callback?: (error: Error | null) => void): void;
+    touch(sessionId: string, sessionJson: any, callback?: (error: Error | null) => void): void;
 }

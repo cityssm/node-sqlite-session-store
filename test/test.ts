@@ -1,3 +1,4 @@
+/* eslint-disable unicorn/max-nested-calls */
 /* eslint-disable runtime-cleanup/no-floating-timers */
 /* eslint-disable unicorn/no-null */
 /* eslint-disable node-test/no-constant-assertion */
@@ -221,7 +222,6 @@ await describe('SqliteSessionStore', async () => {
 
     // NOTE: Wait 2 sec to make sure that session is expired.
     await new Promise((resolve) => {
-      // eslint-disable-next-line runtime-cleanup/no-floating-timers
       setTimeout(resolve, 2000)
     })
 
@@ -393,9 +393,7 @@ await describe('SqliteSessionStore', async () => {
       .get(sessionId) as SessionRecord | undefined
 
     t.assert.ok(res)
-    t.assert.ok(
-      differenceInSeconds(new Date(), new Date(res.expiryMillis)) < 5
-    )
+    t.assert.ok(differenceInSeconds(new Date(), new Date(res.expiryMillis)) < 5)
   })
 
   await it('should use a default TTL if `expires` is omitted from cookie', (t: TestContext) => {
@@ -429,7 +427,7 @@ await describe('SqliteSessionStore', async () => {
     )
   })
 
-  await it('should delete an expired session by continously deleting expired sessions', async (t: TestContext) => {
+  await it('should delete an expired session by continuously deleting expired sessions', async (t: TestContext) => {
     const s = new SqliteSessionStore({
       cleanupInterval: 3000,
       databaseFilePath
@@ -474,11 +472,28 @@ await describe('SqliteSessionStore', async () => {
     const sid = '123'
     // NOTE: Session expires immediately with maxAge being 1 second.
     const sess = { cookie: { maxAge: 1 }, name: 'instant expire' }
-    s.set(sid, sess, (error) => t.assert.ok(error))
-    s.get(sid, (error, res) => t.assert.ok(error))
-    s.touch(sid, null, (error) => t.assert.ok(error))
-    s.clear((error) => t.assert.ok(error))
-    s.length((error, res) => t.assert.ok(error))
-    s.destroy(sid, (error) => t.assert.ok(error))
+    s.set(sid, sess, (error) => {
+      t.assert.ok(error)
+    })
+
+    s.get(sid, (error, res) => {
+      t.assert.ok(error)
+    })
+
+    s.touch(sid, null, (error) => {
+      t.assert.ok(error)
+    })
+
+    s.clear((error) => {
+      t.assert.ok(error)
+    })
+
+    s.length((error, res) => {
+      t.assert.ok(error)
+    })
+
+    s.destroy(sid, (error) => {
+      t.assert.ok(error)
+    })
   })
 })

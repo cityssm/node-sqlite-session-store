@@ -2,8 +2,8 @@
 /* eslint-disable unicorn/no-null */
 /* eslint-disable @typescript-eslint/no-restricted-types */
 import { DatabaseSync } from 'node:sqlite';
-import session from 'express-session';
-export class SqliteSessionStore extends session.Store {
+import expressSession from 'express-session';
+export class SqliteSessionStore extends expressSession.Store {
     database;
     ttl;
     #databaseStatements;
@@ -11,7 +11,7 @@ export class SqliteSessionStore extends session.Store {
     constructor(options = {}) {
         super();
         this.database = new DatabaseSync(options.databaseFilePath ?? './sessions.db');
-        this.ttl = options.ttl ?? 86400 * 1000; // Default: 24 hours in ms
+        this.ttl = options.ttl ?? 86_400 * 1000; // Default: 24 hours in ms
         // Enable WAL mode for better concurrent read/write performance
         this.database.exec('PRAGMA journal_mode = WAL;');
         this.database.exec(/* sql */ `
@@ -87,9 +87,9 @@ export class SqliteSessionStore extends session.Store {
             callback?.(error);
         }
     }
-    get(sid, callback) {
+    get(sessionId, callback) {
         try {
-            const row = this.#databaseStatements.get.get(sid, Date.now());
+            const row = this.#databaseStatements.get.get(sessionId, Date.now());
             callback?.(null, row === undefined ? null : JSON.parse(row.sessionJson));
         }
         catch (error) {
@@ -114,9 +114,9 @@ export class SqliteSessionStore extends session.Store {
             callback?.(error);
         }
     }
-    touch(sessionId, sess, callback) {
+    touch(sessionId, sessionJson, callback) {
         try {
-            this.#databaseStatements.touch.run(this.#getExpiration(sess), sessionId);
+            this.#databaseStatements.touch.run(this.#getExpiration(sessionJson), sessionId);
             callback?.(null);
         }
         catch (error) {
@@ -129,9 +129,8 @@ export class SqliteSessionStore extends session.Store {
             return Date.now() + maxAge;
         }
         const expires = session?.cookie?.expires;
-        if (expires !== undefined && expires !== null) {
-            return new Date(expires).getTime();
-        }
-        return Date.now() + this.ttl;
+        return expires === undefined || expires === null
+            ? Date.now() + this.ttl
+            : new Date(expires).getTime();
     }
 }
