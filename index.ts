@@ -18,6 +18,8 @@ export type SqliteSessionStoreOptions = {
   ttl?: number
 }
 
+export const defaultDatabaseFilePath = './sessions.db'
+
 export class SqliteSessionStore extends expressSession.Store {
   database: DatabaseSync
 
@@ -40,7 +42,7 @@ export class SqliteSessionStore extends expressSession.Store {
     super()
 
     this.database = new DatabaseSync(
-      options.databaseFilePath ?? './sessions.db'
+      options.databaseFilePath ?? defaultDatabaseFilePath
     )
 
     this.ttl = options.ttl ?? 86_400 * 1000 // Default: 24 hours in ms

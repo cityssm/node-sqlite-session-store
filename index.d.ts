@@ -10,6 +10,7 @@ export type SqliteSessionStoreOptions = {
     databaseFilePath?: string;
     ttl?: number;
 };
+export declare const defaultDatabaseFilePath = "./sessions.db";
 export declare class SqliteSessionStore extends expressSession.Store {
     #private;
     database: DatabaseSync;

@@ -3,6 +3,7 @@
 /* eslint-disable @typescript-eslint/no-restricted-types */
 import { DatabaseSync } from 'node:sqlite';
 import expressSession from 'express-session';
+export const defaultDatabaseFilePath = './sessions.db';
 export class SqliteSessionStore extends expressSession.Store {
     database;
     ttl;
@@ -10,7 +11,7 @@ export class SqliteSessionStore extends expressSession.Store {
     #timer;
     constructor(options = {}) {
         super();
-        this.database = new DatabaseSync(options.databaseFilePath ?? './sessions.db');
+        this.database = new DatabaseSync(options.databaseFilePath ?? defaultDatabaseFilePath);
         this.ttl = options.ttl ?? 86_400 * 1000; // Default: 24 hours in ms
         // Enable WAL mode for better concurrent read/write performance
         this.database.exec('PRAGMA journal_mode = WAL;');
