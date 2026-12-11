@@ -151,8 +151,10 @@ export class SqliteSessionStore extends session.Store {
 
   get(sid, callback?: (error: Error | null, session?: any) => void) {
     try {
-      const row = this.#databaseStatements.get.get(sid, Date.now())
-      callback?.(null, row ? JSON.parse(row.sessionJson) : null)
+      const row = this.#databaseStatements.get.get(sid, Date.now()) as
+        | { sessionJson: string }
+        | undefined
+      callback?.(null, row === undefined ? null : JSON.parse(row.sessionJson))
     } catch (error: unknown) {
       callback?.(error as Error)
     }
@@ -160,8 +162,10 @@ export class SqliteSessionStore extends session.Store {
 
   length(callback?: (error: Error | null, count?: number) => void) {
     try {
-      const row = this.#databaseStatements.length.get(Date.now())
-      callback?.(null, row.count)
+      const row = this.#databaseStatements.length.get(Date.now()) as
+        | { count: number }
+        | undefined
+      callback?.(null, row?.count ?? 0)
     } catch (error: unknown) {
       callback?.(error as Error)
     }
@@ -191,6 +195,15 @@ export class SqliteSessionStore extends session.Store {
 
   #getExpiration(session) {
     const maxAge = session?.cookie?.maxAge
-    return Date.now() + (typeof maxAge === 'number' ? maxAge : this.ttl)
+    if (typeof maxAge === 'number') {
+      return Date.now() + maxAge
+    }
+
+    const expires = session?.cookie?.expires
+    if (expires !== undefined && expires !== null) {
+      return new Date(expires).getTime()
+    }
+
+    return Date.now() + this.ttl
   }
 }
