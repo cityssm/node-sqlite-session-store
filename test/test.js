@@ -263,6 +263,7 @@ await describe('SqliteSessionStore', async () => {
         const res = store.database
             .prepare(`SELECT expiryMillis FROM sessions WHERE sessionId = ?`)
             .get(sessionId);
+        t.assert.ok(res);
         t.assert.strictEqual(new Date(res.expiryMillis).toISOString(), newExpires);
     });
     await it('should ignore an inactive session when touching', async (t) => {
@@ -278,7 +279,7 @@ await describe('SqliteSessionStore', async () => {
         await new Promise((resolve) => {
             setTimeout(resolve, 2000);
         });
-        const newExpires = add(new Date(), { seconds: 1337 }).toISOString();
+        const newExpires = new Date(Date.now() + 1337 * 1000).toISOString();
         const sessionJson2 = {
             cookie: { expires: newExpires },
             name: 'sample name'
@@ -289,7 +290,8 @@ await describe('SqliteSessionStore', async () => {
         const res = store.database
             .prepare(`SELECT expiryMillis FROM sessions WHERE sessionId = ?`)
             .get(sessionId);
-        t.assert(differenceInSeconds(new Date(), new Date(res.expiryMillis)) < 5);
+        t.assert.ok(res);
+        t.assert.ok(differenceInSeconds(new Date(), new Date(res.expiryMillis)) < 5);
     });
     await it('should use a default TTL if `expires` is omitted from cookie', (t) => {
         const store = new SqliteSessionStore({
@@ -300,7 +302,6 @@ await describe('SqliteSessionStore', async () => {
         store.set(sessionId, sessionJson, (error) => {
             t.assert.ok(!error);
         });
-        const newExpires = new Date(Date.now() + 1337 * 60 * 1000).toISOString();
         const sessionJson2 = { cookie: {}, name: 'sample name' };
         store.touch(sessionId, sessionJson2, (error) => {
             t.assert.ok(!error);
@@ -308,7 +309,8 @@ await describe('SqliteSessionStore', async () => {
         const res = store.database
             .prepare(`SELECT expiryMillis FROM sessions WHERE sessionId = ?`)
             .get(sessionId);
-        t.assert.ok(Math.abs(differenceInSeconds(new Date(res.expiryMillis), add(new Date(), { seconds: 86400 })) < 5));
+        t.assert.ok(res);
+        t.assert.ok(Math.abs(differenceInSeconds(new Date(res.expiryMillis), new Date(Date.now() + 86_400 * 1000))) < 5);
     });
     await it('should delete an expired session by continously deleting expired sessions', async (t) => {
         const s = new SqliteSessionStore({
@@ -342,17 +344,17 @@ await describe('SqliteSessionStore', async () => {
     await it('should throw when table is deleted and all methods are invoked', (t) => {
         const s = new SqliteSessionStore({
             databaseFilePath,
-            cleanupIntervalMs: 3000
+            cleanupInterval: 3000
         });
-        db.prepare('DROP table sessions').run();
+        s.database.prepare('DROP TABLE sessions').run();
         const sid = '123';
         // NOTE: Session expires immediately with maxAge being 1 second.
         const sess = { cookie: { maxAge: 1 }, name: 'instant expire' };
         s.set(sid, sess, (error) => t.assert.ok(error));
         s.get(sid, (error, res) => t.assert.ok(error));
-        s.touch(sid, null, (error, res) => t.assert.ok(error));
-        s.clear((error, res) => t.assert.ok(error));
+        s.touch(sid, null, (error) => t.assert.ok(error));
+        s.clear((error) => t.assert.ok(error));
         s.length((error, res) => t.assert.ok(error));
-        s.destroy(sid, (error, res) => t.assert.ok(error));
+        s.destroy(sid, (error) => t.assert.ok(error));
     });
 });
