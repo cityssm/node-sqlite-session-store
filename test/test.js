@@ -5,13 +5,13 @@
 /* eslint-disable node-test/no-constant-assertion */
 /* eslint-disable node-test/no-async-describe */
 import { existsSync, unlinkSync } from 'node:fs';
-import { after, afterEach, describe, it } from 'node:test';
+import { afterEach, describe, it } from 'node:test';
 import { defaultDatabaseFilePath, SqliteSessionStore } from '../index.js';
 function differenceInSeconds(date1, date2) {
     return Math.floor((date1.getTime() - date2.getTime()) / 1000);
 }
 await describe('SqliteSessionStore', async () => {
-    const testDatabaseFilePath = './test.db';
+    const testDatabaseFilePath = './test/test.db';
     let store;
     function cleanupStore() {
         try {
@@ -35,10 +35,6 @@ await describe('SqliteSessionStore', async () => {
         catch { }
     }
     afterEach(() => {
-        cleanupStore();
-        cleanupDatabases();
-    });
-    after(() => {
         cleanupStore();
         cleanupDatabases();
     });

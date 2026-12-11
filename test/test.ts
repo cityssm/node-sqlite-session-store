@@ -19,7 +19,7 @@ function differenceInSeconds(date1: Date, date2: Date) {
 }
 
 await describe('SqliteSessionStore', async () => {
-  const testDatabaseFilePath = './test.db'
+  const testDatabaseFilePath = './test/test.db'
 
   let store: SqliteSessionStore | undefined
 
@@ -45,11 +45,6 @@ await describe('SqliteSessionStore', async () => {
   }
 
   afterEach(() => {
-    cleanupStore()
-    cleanupDatabases()
-  })
-
-  after(() => {
     cleanupStore()
     cleanupDatabases()
   })
