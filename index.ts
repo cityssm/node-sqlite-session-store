@@ -6,7 +6,7 @@ import { type StatementSync, DatabaseSync } from 'node:sqlite'
 
 import expressSession from 'express-session'
 
-export type SessionRecord = {
+export type SessionDatabaseRecord = {
   expiryMillis: number
   sessionId: string
   sessionJson: string

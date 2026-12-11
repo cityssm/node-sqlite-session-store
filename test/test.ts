@@ -9,7 +9,7 @@ import { existsSync, unlinkSync } from 'node:fs'
 import { type TestContext, afterEach, describe, it } from 'node:test'
 
 import {
-  type SessionRecord,
+  type SessionDatabaseRecord,
   defaultDatabaseFilePath,
   SqliteSessionStore
 } from '../index.js'
@@ -132,7 +132,7 @@ await describe('SqliteSessionStore', async () => {
 
     const databaseSession = store.database
       .prepare('SELECT * FROM sessions WHERE sessionId = ?')
-      .get(sessionId) as SessionRecord
+      .get(sessionId) as SessionDatabaseRecord
 
     t.assert.strictEqual(
       databaseSession.sessionJson,
@@ -162,7 +162,7 @@ await describe('SqliteSessionStore', async () => {
 
     const databaseSession = store.database
       .prepare('SELECT * FROM sessions WHERE sessionId = ?')
-      .get(sessionId) as SessionRecord
+      .get(sessionId) as SessionDatabaseRecord
 
     t.assert.strictEqual(
       databaseSession.sessionJson,
@@ -178,7 +178,7 @@ await describe('SqliteSessionStore', async () => {
 
     const databaseSession2 = store.database
       .prepare('SELECT * FROM sessions WHERE sessionId = ?')
-      .get(sessionId) as SessionRecord
+      .get(sessionId) as SessionDatabaseRecord
 
     t.assert.strictEqual(
       databaseSession2.sessionJson,
@@ -203,7 +203,7 @@ await describe('SqliteSessionStore', async () => {
 
     const databaseSession = store.database
       .prepare('SELECT * FROM sessions WHERE sessionId = ?')
-      .get(sessionId) as SessionRecord
+      .get(sessionId) as SessionDatabaseRecord
 
     t.assert.strictEqual(
       databaseSession.sessionJson,
@@ -378,7 +378,7 @@ await describe('SqliteSessionStore', async () => {
 
     const sessionRecord = store.database
       .prepare('SELECT expiryMillis FROM sessions WHERE sessionId = ?')
-      .get(sessionId) as SessionRecord | undefined
+      .get(sessionId) as SessionDatabaseRecord | undefined
 
     t.assert.ok(sessionRecord)
     t.assert.strictEqual(
@@ -415,7 +415,7 @@ await describe('SqliteSessionStore', async () => {
 
     const sessionRecord = store.database
       .prepare('SELECT expiryMillis FROM sessions WHERE sessionId = ?')
-      .get(sessionId) as SessionRecord | undefined
+      .get(sessionId) as SessionDatabaseRecord | undefined
 
     t.assert.ok(sessionRecord)
     t.assert.ok(
@@ -441,7 +441,7 @@ await describe('SqliteSessionStore', async () => {
 
     const sessionRecord = store.database
       .prepare('SELECT expiryMillis FROM sessions WHERE sessionId = ?')
-      .get(sessionId) as SessionRecord | undefined
+      .get(sessionId) as SessionDatabaseRecord | undefined
 
     t.assert.ok(sessionRecord)
     t.assert.ok(
