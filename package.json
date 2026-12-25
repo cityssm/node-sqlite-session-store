@@ -28,7 +28,7 @@
   "devDependencies": {
     "@types/express-session": "^1.19.0",
     "@types/node": "^26.6.12",
-    "eslint-config-cityssm": "^62.2.0",
+    "eslint-config-cityssm": "^63.1.0",
     "express-session": "^1.19.0",
     "prettier-config-cityssm": "^3.0.1"
   }
